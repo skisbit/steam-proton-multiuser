@@ -50,8 +50,10 @@ Install.sh installs the script to ~/.local/bin
 ```
 git clone steam-proton-multiuser
 cd steam-proton-multiuser
+chmod +x ./install.sh
 ./install.sh
 ```
+Adding libraries after startup will require a restart of the client as it maps the directories at startup.
 
 ## IMPORTANT! User permissions
 
@@ -68,10 +70,11 @@ The script itself ***does not*** require sudo and ***should not*** be run with s
 After setup, the script should always be able to run regardless of account level and, again, ***NEVER*** as sudo or root.
 
 ## Run Steam with multi-user compatdata namespaces
+(Assuming you've added ~/.local/bin to your PATH env var!)
 ```
 steam-proton-multiuser
 ```
-## Run Steam as normal
+## ...or run Steam as normal
 ```
 steam
 ```
