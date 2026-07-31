@@ -1,7 +1,20 @@
 # Steam Proton Multiuser
 A simple linux script to run steam in a mounted namespace in order to bind 'compatdata' folders to each users home steam directory while keeping binaries 'common' to a shared library.
 
+### Why?
+Steam has done amazing things for gaming on Linux, but proton still doesn't take care of a specific scenario. If you have more than one users on your computer and you try to run games that are on a shared location through proton, you will notice that only the first one to run the game "locks" the compatdata game files. This is due to how access control in Linux works, but even if you were to give everyone access you would still share the same save-files, mods, settings, external accounts (EA, Rockstar, Ubisoft etc.).
+You can either:
+- Install all proton-run games in each users home library, separating the save files. This means a game that is 80GB will need to take up that space twice, resulting in 160GB.
+- Manually set access control to everyone and share the per-user save files etc.
+- Wait until Proton gets updated to handle this.
+- Or... Employ some Linux namespace tricks using this script while we wait for official support!
+
+This script does *not* break your installation, and runs steam inside a "bubble" that mounts your shared libraries 'compatdata' directory to the home directory for the user who runs it.
+
 ## Prerequisites
+
+This has only been tested on Linux Mint 22.3 'Zena', using the official repository to download steam (No Flatpaks!) Different distributions might handle namespaces and certain commands differently.
+Every user needs to run the script every time they want to start Steam, instead of running steam the usual way.
 
 #### 1. Install and run steam, configure your account. (Or have a pre-existing steam setup)
 ```
@@ -31,9 +44,6 @@ The script includes parsing Valve VDF-files using python, which _might_ be funct
 ```
 sudo apt install python3-vdf
 ```
-
-
-
 
 ## Download and install steam-proton-multiuser
 Install.sh installs the script to ~/.local/bin
