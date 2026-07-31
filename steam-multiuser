@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+die() {
+    printf 'Error: %s\n' "$*" >&2
+    exit 1
+}
+
+for cmd in unshare mount realpath awk steam; do
+    command -v "$cmd" >/dev/null || die "$cmd is not installed"
+done
+
+if ! unshare --user --map-root-user --mount true 2>/dev/null; then
+    die "User namespaces or mount namespaces are unavailable"
+fi
+
+STEAM_ROOT=""
+
+for dir in \
+    "$HOME/.steam/steam" \
+    "$HOME/.steam/debian-installation"
+do
+    if [[ -d "$dir/steamapps" ]]; then
+        STEAM_ROOT="$dir"
+        break
+    fi
+done
+
+[[ -n "$STEAM_ROOT" ]] || die "Could not find Steam installation"
+
+SOURCE="$STEAM_ROOT/steamapps/compatdata"
+VDF="$STEAM_ROOT/steamapps/libraryfolders.vdf"
+
+[[ -d "$SOURCE" ]] || die "Missing compatdata directory: $SOURCE"
+
+SOURCE="$(realpath "$SOURCE")"
+
+STEAM_BIN="$(command -v steam)"
+
+export SOURCE VDF STEAM_BIN
+
+exec unshare \
+    --user \
+    --map-root-user \
+    --mount \
+    -- bash -s -- "$@" <<'EOF'
+set -Eeuo pipefail
+
+# Prevent mount propagation back to the host.
+mount --make-rslave /
+
+declare -A seen
+
+get_libraries() {
+    [[ -f "$VDF" ]] || return 0
+
+    # Use a real VDF parser if available.
+    if command -v python3 >/dev/null 2>&1 &&
+       python3 -c 'import vdf' >/dev/null 2>&1; then
+
+        python3 - "$VDF" <<'PY'
+import sys
+import vdf
+
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = vdf.load(f)
+
+folders = data.get("libraryfolders", {})
+
+for value in folders.values():
+    if isinstance(value, dict):
+        path = value.get("path")
+        if path:
+            print(path)
+PY
+
+        return
+    fi
+
+    # Fallback parser.
+    awk -F'"' '
+        $2=="path" { print $4 }
+    ' "$VDF"
+}
+
+while IFS= read -r LIB; do
+    [[ -n "$LIB" ]] || continue
+
+    TARGET="$LIB/steamapps/compatdata"
+
+    # Ensure the directory exists for empty/new libraries.
+    [[ -d "$TARGET" ]] || continue
+
+    TARGET="$(realpath "$TARGET")"
+
+    # Skip source library.
+    [[ "$TARGET" == "$SOURCE" ]] && continue
+
+    # Avoid duplicate mounts.
+    [[ ${seen["$TARGET"]+x} ]] && continue
+    seen["$TARGET"]=1
+
+    printf 'Bind:\n  %s\n  -> %s\n' "$SOURCE" "$TARGET"
+
+    if ! mount --bind "$SOURCE" "$TARGET"; then
+        printf 'Warning: failed to bind %s\n' "$TARGET" >&2
+    fi
+
+done < <(get_libraries)
+
+exec "$STEAM_BIN" "$@"
+EOF
