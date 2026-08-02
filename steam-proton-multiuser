@@ -50,6 +50,9 @@ set -Eeuo pipefail
 # Prevent mount propagation back to the host.
 mount --make-rslave /
 
+# Give Steam its own shared memory space.
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm
+
 declare -A seen
 
 get_libraries() {
